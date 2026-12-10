@@ -32,7 +32,11 @@ export function loadProviderSettings(): ProviderSettings {
   const raw = localStorage.getItem(STORAGE_KEY)
   if (!raw) return defaultSettings
   try {
-    return settingsSchema.parse(JSON.parse(raw))
+    const settings = settingsSchema.parse(JSON.parse(raw))
+    if (settings.provider === 'gemini' && settings.model === 'gemini-2.5-flash') {
+      return { ...settings, model: defaultSettings.model }
+    }
+    return settings
   } catch {
     return defaultSettings
   }

@@ -114,7 +114,7 @@ async function callGemini(
   settings: ProviderSettings,
   signal?: AbortSignal,
 ): Promise<string> {
-  const url = `${settings.baseUrl.replace(/\/$/, '')}/interactions`
+  const url = `${settings.baseUrl.replace(/\/$/, '')}/models/${encodeURIComponent(settings.model)}:generateContent`
   const jsonSchema = z.toJSONSchema(schema)
   delete jsonSchema.$schema
   const response = await fetch(url, {
@@ -122,34 +122,26 @@ async function callGemini(
     headers: {
       'Content-Type': 'application/json',
       'x-goog-api-key': settings.apiKey,
-      'Api-Revision': '2026-05-20',
     },
     body: JSON.stringify({
-      model: settings.model,
-      input: prompt,
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
-        schema: jsonSchema,
+      contents: [{ role: 'user', parts: [{ text: prompt }] }],
+      generationConfig: {
+        temperature: 0.75,
+        responseFormat: {
+          text: {
+            mimeType: 'APPLICATION_JSON',
+            schema: jsonSchema,
+          },
+        },
       },
     }),
     signal,
   })
   if (!response.ok) throw providerErrorFromStatus(response.status, await response.text())
   const payload = (await response.json()) as {
-    output_text?: string
-    steps?: Array<{
-      type?: string
-      content?: Array<{ type?: string; text?: string }>
-    }>
+    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
   }
-  const text = payload.output_text ?? payload.steps
-    ?.filter((step) => step.type === 'model_output')
-    .flatMap((step) => step.content ?? [])
-    .filter((content) => content.type === 'text')
-    .map((content) => content.text ?? '')
-    .join('')
+  const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('')
   if (!text) throw new ProviderError('invalid-response', 'Gemini returned no text.')
   return text
 }

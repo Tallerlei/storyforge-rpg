@@ -56,20 +56,20 @@ describe('provider boundary', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
-  it('uses the current Gemini Interactions API and extracts model output', async () => {
+  it('uses the CORS-compatible Gemini generateContent API and extracts output', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
-      steps: [{
-        type: 'model_output',
-        content: [{
-          type: 'text',
-          text: JSON.stringify({
+      candidates: [{
+        content: {
+          parts: [{
+            text: JSON.stringify({
             narrative: 'Der Mond steht über dem Tor.',
             suggestedActions: [
               { label: 'Öffne das Tor', check: null },
               { label: 'Lausche', check: null },
             ],
-          }),
-        }],
+            }),
+          }],
+        },
       }],
     }), { status: 200 }))
     vi.stubGlobal('fetch', fetchMock)
@@ -78,21 +78,22 @@ describe('provider boundary', () => {
 
     expect(fetchMock).toHaveBeenCalledOnce()
     const [url, init] = fetchMock.mock.calls[0]
-    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/interactions')
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent')
     expect(init.headers).toMatchObject({
       'x-goog-api-key': 'not-a-real-key',
-      'Api-Revision': '2026-05-20',
     })
+    expect(init.headers).not.toHaveProperty('Api-Revision')
     const body = JSON.parse(init.body)
     expect(body).toMatchObject({
-      model: 'gemini-3.8-flash',
-      input: 'prompt',
-      store: false,
-      response_format: {
-        type: 'text',
-        mime_type: 'application/json',
+      contents: [{ role: 'user', parts: [{ text: 'prompt' }] }],
+      generationConfig: {
+        responseFormat: {
+          text: {
+            mimeType: 'APPLICATION_JSON',
+          },
+        },
       },
     })
-    expect(body.response_format.schema.$schema).toBeUndefined()
+    expect(body.generationConfig.responseFormat.text.schema.$schema).toBeUndefined()
   })
 })

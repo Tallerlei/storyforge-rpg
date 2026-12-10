@@ -65,7 +65,7 @@ async function requestJson<TSchema extends JsonSchema>(
   try {
     raw =
       settings.provider === 'gemini'
-        ? await callGemini(prompt, settings, signal)
+        ? await callGemini(prompt, schema, settings, signal)
         : await callOpenAiCompatible(prompt, settings, signal)
   } catch (error) {
     if (error instanceof ProviderError) throw error
@@ -84,7 +84,7 @@ async function requestJson<TSchema extends JsonSchema>(
   try {
     repaired =
       settings.provider === 'gemini'
-        ? await callGemini(repairPrompt, settings, signal)
+        ? await callGemini(repairPrompt, schema, settings, signal)
         : await callOpenAiCompatible(repairPrompt, settings, signal)
   } catch (error) {
     if (error instanceof ProviderError) throw error
@@ -108,22 +108,48 @@ function parseJson(raw: string): unknown {
   }
 }
 
-async function callGemini(prompt: string, settings: ProviderSettings, signal?: AbortSignal): Promise<string> {
-  const url = `${settings.baseUrl.replace(/\/$/, '')}/models/${encodeURIComponent(settings.model)}:generateContent?key=${encodeURIComponent(settings.apiKey)}`
+async function callGemini(
+  prompt: string,
+  schema: JsonSchema,
+  settings: ProviderSettings,
+  signal?: AbortSignal,
+): Promise<string> {
+  const url = `${settings.baseUrl.replace(/\/$/, '')}/interactions`
+  const jsonSchema = z.toJSONSchema(schema)
+  delete jsonSchema.$schema
   const response = await fetch(url, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': settings.apiKey,
+      'Api-Revision': '2026-05-20',
+    },
     body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: { responseMimeType: 'application/json', temperature: 0.75 },
+      model: settings.model,
+      input: prompt,
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+        schema: jsonSchema,
+      },
     }),
     signal,
   })
   if (!response.ok) throw providerErrorFromStatus(response.status, await response.text())
   const payload = (await response.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+    output_text?: string
+    steps?: Array<{
+      type?: string
+      content?: Array<{ type?: string; text?: string }>
+    }>
   }
-  const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('')
+  const text = payload.output_text ?? payload.steps
+    ?.filter((step) => step.type === 'model_output')
+    .flatMap((step) => step.content ?? [])
+    .filter((content) => content.type === 'text')
+    .map((content) => content.text ?? '')
+    .join('')
   if (!text) throw new ProviderError('invalid-response', 'Gemini returned no text.')
   return text
 }

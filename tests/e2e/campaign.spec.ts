@@ -33,7 +33,10 @@ test('creates, resolves, and restores a mobile campaign', async ({ page }) => {
       status: 200,
       contentType: 'application/json',
       body: JSON.stringify({
-        candidates: [{ content: { parts: [{ text: JSON.stringify(response) }] } }],
+        steps: [{
+          type: 'model_output',
+          content: [{ type: 'text', text: JSON.stringify(response) }],
+        }],
       }),
     })
   })

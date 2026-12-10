@@ -13,6 +13,14 @@ const settings: ProviderSettings = {
   voiceName: '',
 }
 
+const geminiSettings: ProviderSettings = {
+  ...settings,
+  provider: 'gemini',
+  preset: 'gemini',
+  baseUrl: 'https://generativelanguage.googleapis.com/v1beta',
+  model: 'gemini-3.8-flash',
+}
+
 afterEach(() => vi.unstubAllGlobals())
 
 describe('provider boundary', () => {
@@ -46,5 +54,45 @@ describe('provider boundary', () => {
     vi.stubGlobal('fetch', fetchMock)
     await expect(requestNarration('prompt', settings)).rejects.toThrow('twice')
     expect(fetchMock).toHaveBeenCalledTimes(2)
+  })
+
+  it('uses the current Gemini Interactions API and extracts model output', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      steps: [{
+        type: 'model_output',
+        content: [{
+          type: 'text',
+          text: JSON.stringify({
+            narrative: 'Der Mond steht über dem Tor.',
+            suggestedActions: [
+              { label: 'Öffne das Tor', check: null },
+              { label: 'Lausche', check: null },
+            ],
+          }),
+        }],
+      }],
+    }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    await requestNarration('prompt', geminiSettings)
+
+    expect(fetchMock).toHaveBeenCalledOnce()
+    const [url, init] = fetchMock.mock.calls[0]
+    expect(url).toBe('https://generativelanguage.googleapis.com/v1beta/interactions')
+    expect(init.headers).toMatchObject({
+      'x-goog-api-key': 'not-a-real-key',
+      'Api-Revision': '2026-05-20',
+    })
+    const body = JSON.parse(init.body)
+    expect(body).toMatchObject({
+      model: 'gemini-3.8-flash',
+      input: 'prompt',
+      store: false,
+      response_format: {
+        type: 'text',
+        mime_type: 'application/json',
+      },
+    })
+    expect(body.response_format.schema.$schema).toBeUndefined()
   })
 })

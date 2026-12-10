@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Backpack, BookMarked, Download, Dices, Edit3, FileStack, LogOut, MapPin, X } from 'lucide-react'
+import { Backpack, BookMarked, CircleHelp, Download, Dices, Edit3, FileStack, LogOut, MapPin, X } from 'lucide-react'
+import { engineGuide } from '../domain/rulesHelp'
 import type { CampaignState } from '../domain/schemas'
 import { useGameStore } from '../store/gameStore'
 import { Modal } from './ui/Modal'
@@ -63,6 +64,13 @@ export function CharacterSheet({ campaign, onClose }: Props) {
           ))}
         </div>
       </section>
+
+      <details className="sheet-section rules-details">
+        <summary><CircleHelp size={18} /> Regeln dieser Welt</summary>
+        <h4>{engineGuide(campaign.pack).title}</h4>
+        <ol>{engineGuide(campaign.pack).steps.map((step) => <li key={step}>{step}</li>)}</ol>
+        <p className="help-callout">{engineGuide(campaign.pack).hint}</p>
+      </details>
 
       <section className="sheet-section">
         <h4><Backpack size={18} /> Inventar</h4>

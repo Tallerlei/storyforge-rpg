@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import {
   BookOpen,
   ChevronDown,
+  CircleHelp,
   Coins,
   Dices,
   Heart,
@@ -16,9 +17,11 @@ import {
   VolumeX,
 } from 'lucide-react'
 import type { CampaignState, ResolutionResult } from '../domain/schemas'
+import { describeCheck, describeResult, tierHelp } from '../domain/rulesHelp'
 import { playRollCue, speakNarration, stopNarration } from '../services/feedback'
 import { useGameStore } from '../store/gameStore'
 import { CharacterSheet } from './CharacterSheet'
+import { RulesGuide } from './RulesGuide'
 
 interface Props {
   campaign: CampaignState
@@ -38,6 +41,8 @@ export function GameScreen({ campaign, onSettings }: Props) {
   const clearError = useGameStore((state) => state.clearError)
   const updateSettings = useGameStore((state) => state.updateSettings)
   const [sheetOpen, setSheetOpen] = useState(false)
+  const [helpOpen, setHelpOpen] = useState(false)
+  const [checkHelpOpen, setCheckHelpOpen] = useState(false)
   const [action, setAction] = useState('')
   const feedEnd = useRef<HTMLDivElement>(null)
   const lastTurn = campaign.turns.at(-1)
@@ -173,13 +178,23 @@ export function GameScreen({ campaign, onSettings }: Props) {
           <motion.section className="check-card" initial={{ y: 30, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
             <div className="dice-icon"><Dices size={30} /></div>
             <div>
-              <p className="eyebrow">PROBE · {campaign.pendingCheck.risk}</p>
+              <p className="eyebrow">PROBE · {riskLabel(campaign.pendingCheck.risk)}</p>
               <h2>{campaign.pendingCheck.label}</h2>
               <p>{campaign.pendingCheck.narrativeReason.split(':').slice(-1)[0].trim()}</p>
+              <button className="inline-help" onClick={() => setCheckHelpOpen(!checkHelpOpen)} aria-expanded={checkHelpOpen}>
+                <CircleHelp size={14} /> Was wird geprüft?
+              </button>
             </div>
             <button className="roll-button" disabled={busy} onClick={() => void roll()}>
               {busy ? <LoaderCircle className="spin" /> : <Dices />} Würfeln
             </button>
+            <AnimatePresence>
+              {checkHelpOpen && (
+                <motion.div className="check-explainer" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }}>
+                  <CheckExplainer campaign={campaign} />
+                </motion.div>
+              )}
+            </AnimatePresence>
           </motion.section>
         ) : campaign.pendingResolution ? null : (
           <>
@@ -194,6 +209,10 @@ export function GameScreen({ campaign, onSettings }: Props) {
                   {suggestion.label}
                 </button>
               ))}
+            </div>
+            <div className="input-help">
+              <span>Freie Aktionen sind willkommen.</span>
+              <button onClick={() => setHelpOpen(true)}><CircleHelp size={14} /> Tipp für gute Aktionen</button>
             </div>
             <form className="action-form" onSubmit={async (event) => {
               event.preventDefault()
@@ -216,7 +235,7 @@ export function GameScreen({ campaign, onSettings }: Props) {
           </>
         )}
         <div className="dock-meta">
-          <span>Hybrid Engine · Regeln lokal</span>
+          <button className="dock-help" onClick={() => setHelpOpen(true)}><CircleHelp size={14} /> Spielhilfe</button>
           <button onClick={() => {
             updateSettings({ ...settings, narrationEnabled: !settings.narrationEnabled })
             if (settings.narrationEnabled) stopNarration()
@@ -243,18 +262,13 @@ export function GameScreen({ campaign, onSettings }: Props) {
       </AnimatePresence>
 
       {sheetOpen && <CharacterSheet campaign={campaign} onClose={() => setSheetOpen(false)} />}
+      {helpOpen && <RulesGuide campaign={campaign} onClose={() => setHelpOpen(false)} />}
     </div>
   )
 }
 
 function ResultCard({ result }: { result: ResolutionResult }) {
-  const label = {
-    'critical-success': 'Kritischer Triumph',
-    success: 'Erfolg',
-    partial: 'Erfolg mit Preis',
-    failure: 'Rückschlag',
-    'critical-failure': 'Kritischer Misserfolg',
-  }[result.tier]
+  const tier = tierHelp(result.tier)
   return (
     <div className={`result-card ${result.tier}`}>
       <div className="dice-row" aria-label={`Würfel ${result.dice.join(', ')}`}>
@@ -262,8 +276,35 @@ function ResultCard({ result }: { result: ResolutionResult }) {
           <motion.span key={`${result.id}-${index}`} initial={{ rotate: -35, scale: 0.7 }} animate={{ rotate: 0, scale: 1 }}>{die}</motion.span>
         ))}
       </div>
-      <div><strong>{label}</strong><p>{result.explanation}</p></div>
+      <div><strong>{tier.label}</strong><p>{result.explanation}</p></div>
+      <details className="result-details">
+        <summary><CircleHelp size={14} /> Ergebnis verstehen</summary>
+        <p>{tier.description}</p>
+        <p>{describeResult(result)}</p>
+      </details>
       {result.oracleReveals.map((reveal) => <p className="oracle-reveal" key={reveal}><Sparkles size={14} /> {reveal}</p>)}
     </div>
   )
+}
+
+function CheckExplainer({ campaign }: { campaign: CampaignState }) {
+  if (!campaign.pendingCheck) return null
+  const preview = describeCheck(campaign.pack, campaign.character, campaign.pendingCheck)
+  return (
+    <>
+      <strong>{preview.title}</strong>
+      <p className="formula">{preview.formula}</p>
+      <p>{preview.target}</p>
+      {preview.chance && <p className="chance">{preview.chance}</p>}
+      <p>{preview.consequence}</p>
+    </>
+  )
+}
+
+function riskLabel(risk: 'safe' | 'challenging' | 'dangerous'): string {
+  return {
+    safe: 'SICHER',
+    challenging: 'ANSPRUCHSVOLL',
+    dangerous: 'GEFÄHRLICH',
+  }[risk]
 }

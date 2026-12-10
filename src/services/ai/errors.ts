@@ -9,7 +9,7 @@ export class ProviderError extends Error {
 }
 
 export function providerErrorFromStatus(status: number, body: string): ProviderError {
-  if (status === 401 || status === 403) {
+  if (status === 401 || status === 403 || body.includes('API_KEY_INVALID')) {
     return new ProviderError('auth', 'The provider rejected this API key. Check it in Settings.')
   }
   if (status === 429) {

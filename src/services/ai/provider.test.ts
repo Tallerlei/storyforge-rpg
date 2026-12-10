@@ -56,6 +56,20 @@ describe('provider boundary', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2)
   })
 
+  it('reports Google invalid-key responses as authentication errors', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(JSON.stringify({
+      error: {
+        code: 400,
+        status: 'INVALID_ARGUMENT',
+        details: [{ reason: 'API_KEY_INVALID' }],
+      },
+    }), { status: 400 })))
+
+    await expect(requestNarration('prompt', geminiSettings)).rejects.toThrow(
+      'The provider rejected this API key',
+    )
+  })
+
   it('uses the CORS-compatible Gemini generateContent API and extracts output', async () => {
     const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({
       candidates: [{

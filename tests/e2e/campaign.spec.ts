@@ -29,6 +29,7 @@ test('creates, resolves, and restores a mobile campaign', async ({ page }) => {
               { label: 'Ziehe dich zurück', check: null },
             ],
           }
+    await new Promise((resolve) => setTimeout(resolve, 600))
     await route.fulfill({
       status: 200,
       contentType: 'application/json',
@@ -47,11 +48,13 @@ test('creates, resolves, and restores a mobile campaign', async ({ page }) => {
 
   await page.getByLabel('Name deiner Figur').fill('Mira')
   await page.getByRole('button', { name: 'Kampagne beginnen' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Die Welt wird eröffnet' })).toBeVisible()
 
   await expect(page.getByText('Die Tür zum Ardenwald steht offen.')).toBeVisible()
   await page.getByRole('button', { name: /Schleiche zum Licht/ }).click()
   await expect(page.getByRole('heading', { name: 'Schleichen' })).toBeVisible()
   await page.getByRole('button', { name: 'Würfeln' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'Der nächste Zug nimmt Gestalt an' })).toBeVisible()
   await expect(page.getByText('Das lokale Würfelergebnis steht fest.')).toBeVisible()
 
   await page.reload()

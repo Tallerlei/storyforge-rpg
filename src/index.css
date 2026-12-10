@@ -151,6 +151,22 @@ input::placeholder { color: #6f766f; }
 .gm-label { display: flex; align-items: center; gap: .4rem; color: var(--accent); font-size: .58rem; font-weight: 850; letter-spacing: .14em; margin-bottom: .85rem; }
 .narrative-card p { font-family: Georgia, "Times New Roman", serif; font-size: clamp(.98rem, 2.8vw, 1.08rem); line-height: 1.78; color: color-mix(in srgb, var(--ink) 94%, transparent); }
 .narrative-card p + p { margin-top: .9rem; }
+.processing-card {
+  display: flex; align-items: center; gap: 1rem; margin-top: 1.4rem; padding: 1rem 1.1rem;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border)); border-radius: 14px;
+  background: linear-gradient(120deg, color-mix(in srgb, var(--accent) 9%, var(--surface)), var(--surface));
+  box-shadow: 0 16px 50px rgba(0,0,0,.18);
+}
+.processing-card h2 { font-size: 1.05rem; margin: .16rem 0 .25rem; }
+.processing-card p { display: flex; align-items: center; color: var(--muted); font-size: .7rem; }
+.processing-card .gm-label { margin: 0; }
+.processing-seal { position: relative; width: 54px; height: 54px; flex: 0 0 auto; display: grid; place-items: center; color: var(--accent); border: 1px solid color-mix(in srgb, var(--accent) 55%, transparent); border-radius: 50%; }
+.processing-orbit { position: absolute; inset: -5px; border: 1px solid transparent; border-top-color: var(--accent); border-radius: 50%; animation: spin 1.6s linear infinite; }
+.typing-dots { display: inline-flex; gap: 3px; margin-left: .45rem; }
+.typing-dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--accent); animation: typing-dot 1.2s ease-in-out infinite; }
+.typing-dots i:nth-child(2) { animation-delay: .15s; }
+.typing-dots i:nth-child(3) { animation-delay: .3s; }
+@keyframes typing-dot { 0%, 60%, 100% { transform: translateY(0); opacity: .35; } 30% { transform: translateY(-3px); opacity: 1; } }
 .result-card { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: .85rem; margin: .8rem 0; padding: .8rem; border: 1px solid var(--border); border-radius: 12px; background: color-mix(in srgb, var(--surface) 90%, #000); }
 .result-card strong { color: var(--accent); font-size: .77rem; text-transform: uppercase; letter-spacing: .08em; }
 .result-card p { color: var(--muted); font-size: .75rem; margin-top: .2rem; }

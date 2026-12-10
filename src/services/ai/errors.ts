@@ -1,5 +1,5 @@
 export class ProviderError extends Error {
-  readonly code: 'auth' | 'quota' | 'network' | 'invalid-response' | 'configuration'
+  readonly code: 'auth' | 'quota' | 'unavailable' | 'network' | 'invalid-response' | 'configuration'
 
   constructor(code: ProviderError['code'], message: string, options?: ErrorOptions) {
     super(message, options)
@@ -14,6 +14,9 @@ export function providerErrorFromStatus(status: number, body: string): ProviderE
   }
   if (status === 429) {
     return new ProviderError('quota', 'The provider rate limit or daily quota was reached. Wait or switch provider.')
+  }
+  if (status === 502 || status === 503 || status === 504 || body.includes('"UNAVAILABLE"')) {
+    return new ProviderError('unavailable', 'The model is temporarily overloaded.')
   }
   if (status >= 400) {
     return new ProviderError('network', `Provider request failed (${status}). ${body.slice(0, 180)}`)

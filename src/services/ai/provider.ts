@@ -114,36 +114,74 @@ async function callGemini(
   settings: ProviderSettings,
   signal?: AbortSignal,
 ): Promise<string> {
-  const url = `${settings.baseUrl.replace(/\/$/, '')}/models/${encodeURIComponent(settings.model)}:generateContent`
   const jsonSchema = z.toJSONSchema(schema)
   delete jsonSchema.$schema
-  const response = await fetch(url, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      'x-goog-api-key': settings.apiKey,
-    },
-    body: JSON.stringify({
-      contents: [{ role: 'user', parts: [{ text: prompt }] }],
-      generationConfig: {
-        temperature: 0.75,
-        responseFormat: {
-          text: {
-            mimeType: 'APPLICATION_JSON',
-            schema: jsonSchema,
-          },
+  const fallbackModel = settings.model === 'gemini-3.8-flash'
+    ? 'gemini-3.6-flash'
+    : settings.model
+  const attempts = [settings.model, fallbackModel, fallbackModel]
+  let lastUnavailable: ProviderError | undefined
+
+  for (const [index, model] of attempts.entries()) {
+    try {
+      const url = `${settings.baseUrl.replace(/\/$/, '')}/models/${encodeURIComponent(model)}:generateContent`
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': settings.apiKey,
         },
-      },
-    }),
-    signal,
-  })
-  if (!response.ok) throw providerErrorFromStatus(response.status, await response.text())
-  const payload = (await response.json()) as {
-    candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+        body: JSON.stringify({
+          contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.75,
+            responseFormat: {
+              text: {
+                mimeType: 'APPLICATION_JSON',
+                schema: jsonSchema,
+              },
+            },
+          },
+        }),
+        signal,
+      })
+      if (!response.ok) throw providerErrorFromStatus(response.status, await response.text())
+      const payload = (await response.json()) as {
+        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>
+      }
+      const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('')
+      if (!text) throw new ProviderError('invalid-response', 'Gemini returned no text.')
+      return text
+    } catch (error) {
+      if (!(error instanceof ProviderError) || error.code !== 'unavailable') throw error
+      lastUnavailable = error
+      if (index < attempts.length - 1) await waitForRetry(650 * (index + 1), signal)
+    }
   }
-  const text = payload.candidates?.[0]?.content?.parts?.map((part) => part.text ?? '').join('')
-  if (!text) throw new ProviderError('invalid-response', 'Gemini returned no text.')
-  return text
+
+  throw new ProviderError(
+    'unavailable',
+    'Gemini is still heavily loaded. Try again in 20–30 seconds or choose gemini-3.6-flash in Settings.',
+    { cause: lastUnavailable },
+  )
+}
+
+function waitForRetry(milliseconds: number, signal?: AbortSignal): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (signal?.aborted) {
+      reject(new DOMException('Aborted', 'AbortError'))
+      return
+    }
+    const abort = () => {
+      clearTimeout(timer)
+      reject(new DOMException('Aborted', 'AbortError'))
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener('abort', abort)
+      resolve()
+    }, milliseconds)
+    signal?.addEventListener('abort', abort, { once: true })
+  })
 }
 
 async function callOpenAiCompatible(prompt: string, settings: ProviderSettings, signal?: AbortSignal): Promise<string> {

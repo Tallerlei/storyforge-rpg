@@ -45,7 +45,7 @@ export function GameScreen({ campaign, onSettings }: Props) {
 
   useEffect(() => {
     feedEnd.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [campaign.turns.length, campaign.pendingCheck, campaign.pendingResolution])
+  }, [busy, campaign.turns.length, campaign.pendingCheck, campaign.pendingResolution])
 
   useEffect(() => {
     if (lastTurn) speakNarration(lastTurn.narrative, settings)
@@ -111,6 +111,40 @@ export function GameScreen({ campaign, onSettings }: Props) {
           </motion.article>
         ))}
 
+        <AnimatePresence>
+          {busy && (
+            <motion.section
+              className="processing-card"
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+            >
+              <div className="processing-seal">
+                <BookOpen size={22} />
+                <span className="processing-orbit" />
+              </div>
+              <div>
+                <span className="gm-label">
+                  {campaign.pendingResolution ? 'ERGEBNIS WIRD ERZÄHLT' : 'SPIELLEITUNG DENKT'}
+                </span>
+                <h2>
+                  {campaign.turns.length === 0
+                    ? 'Die Welt wird eröffnet'
+                    : campaign.pendingResolution
+                      ? 'Der nächste Zug nimmt Gestalt an'
+                      : 'Der Spielmeister webt die nächste Szene'}
+                </h2>
+                <p>
+                  Regeln und Zustand bleiben lokal gesichert
+                  <span className="typing-dots" aria-hidden="true"><i /><i /><i /></span>
+                </p>
+              </div>
+            </motion.section>
+          )}
+        </AnimatePresence>
+
         {campaign.turns.length === 0 && !campaign.pendingCheck && (
           <section className="pending-resolution">
             <p>Die Kampagne ist gespeichert, aber der Spielmeister konnte die Eröffnung noch nicht erzählen.</p>
@@ -161,10 +195,11 @@ export function GameScreen({ campaign, onSettings }: Props) {
                 </button>
               ))}
             </div>
-            <form className="action-form" onSubmit={(event) => {
+            <form className="action-form" onSubmit={async (event) => {
               event.preventDefault()
-              void sendFreeText(action)
-              setAction('')
+              const submittedAction = action
+              await sendFreeText(submittedAction)
+              if (!useGameStore.getState().error) setAction('')
             }}>
               <input
                 value={action}

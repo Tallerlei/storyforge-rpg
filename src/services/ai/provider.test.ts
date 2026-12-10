@@ -21,7 +21,10 @@ const geminiSettings: ProviderSettings = {
   model: 'gemini-3.8-flash',
 }
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.useRealTimers()
+})
 
 describe('provider boundary', () => {
   it('accepts narration-only JSON with action checks', async () => {
@@ -68,6 +71,37 @@ describe('provider boundary', () => {
     await expect(requestNarration('prompt', geminiSettings)).rejects.toThrow(
       'The provider rejected this API key',
     )
+  })
+
+  it('falls back to the available previous-generation model on overload', async () => {
+    vi.useFakeTimers()
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        error: { code: 503, status: 'UNAVAILABLE', message: 'Model is overloaded.' },
+      }), { status: 503 }))
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        candidates: [{
+          content: {
+            parts: [{
+              text: JSON.stringify({
+                narrative: 'Der Weg ist frei.',
+                suggestedActions: [
+                  { label: 'Weiter', check: null },
+                  { label: 'Warten', check: null },
+                ],
+              }),
+            }],
+          },
+        }],
+      }), { status: 200 }))
+    vi.stubGlobal('fetch', fetchMock)
+
+    const request = requestNarration('prompt', geminiSettings)
+    await vi.advanceTimersByTimeAsync(650)
+
+    await expect(request).resolves.toMatchObject({ narrative: 'Der Weg ist frei.' })
+    expect(fetchMock.mock.calls[0][0]).toContain('gemini-3.8-flash')
+    expect(fetchMock.mock.calls[1][0]).toContain('gemini-3.6-flash')
   })
 
   it('uses the CORS-compatible Gemini generateContent API and extracts output', async () => {

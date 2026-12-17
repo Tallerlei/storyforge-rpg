@@ -21,6 +21,7 @@ import { describeCheck, describeResult, tierHelp } from '../domain/rulesHelp'
 import { playRollCue, speakNarration, stopNarration } from '../services/feedback'
 import { useGameStore } from '../store/gameStore'
 import { CharacterSheet } from './CharacterSheet'
+import { JustifiedNarrative } from './JustifiedNarrative'
 import { RulesGuide } from './RulesGuide'
 
 interface Props {
@@ -111,7 +112,10 @@ export function GameScreen({ campaign, onSettings }: Props) {
             {turn.resolution && <ResultCard result={turn.resolution} />}
             <div className="narrative-card">
               <div className="gm-label"><BookOpen size={14} /> SPIELLEITUNG</div>
-              {turn.narrative.split(/\n+/).filter(Boolean).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+              <JustifiedNarrative
+                text={turn.narrative}
+                themeKey={`${campaign.pack.id}:${campaign.pack.theme.fontStyle}`}
+              />
             </div>
           </motion.article>
         ))}

@@ -149,8 +149,10 @@ input::placeholder { color: #6f766f; }
 .player-turn p { display: inline-block; margin-top: .35rem; padding: .7rem .9rem; border-radius: 12px 12px 2px 12px; background: color-mix(in srgb, var(--accent) 14%, var(--surface)); border: 1px solid color-mix(in srgb, var(--accent) 28%, transparent); font-size: .88rem; }
 .narrative-card { padding: clamp(1rem, 4vw, 1.55rem); border: 1px solid color-mix(in srgb, var(--border) 72%, transparent); border-radius: 5px 18px 18px 18px; background: color-mix(in srgb, var(--surface) 92%, transparent); box-shadow: 0 14px 45px rgba(0,0,0,.14); }
 .gm-label { display: flex; align-items: center; gap: .4rem; color: var(--accent); font-size: .58rem; font-weight: 850; letter-spacing: .14em; margin-bottom: .85rem; }
+.justified-narrative { max-width: 65ch; hyphens: auto; overflow-wrap: anywhere; font-variant-ligatures: none; }
 .narrative-card p { font-family: Georgia, "Times New Roman", serif; font-size: clamp(.98rem, 2.8vw, 1.08rem); line-height: 1.78; color: color-mix(in srgb, var(--ink) 94%, transparent); }
 .narrative-card p + p { margin-top: .9rem; }
+.justified-narrative__line { display: block; white-space: nowrap; font-variant-ligatures: none; }
 .processing-card {
   display: flex; align-items: center; gap: 1rem; margin-top: 1.4rem; padding: 1rem 1.1rem;
   border: 1px solid color-mix(in srgb, var(--accent) 38%, var(--border)); border-radius: 14px;
